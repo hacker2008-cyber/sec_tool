@@ -1,0 +1,15 @@
+# Compiled Executables & Object Files
+*.exe
+*.o
+*.a
+*.dll
+
+# SQLite Database & Local Logs
+*.db
+sec_tool.db
+
+# IDE & Editor Folders
+.vscode/
+.idea/
+*.suo
+*.user
