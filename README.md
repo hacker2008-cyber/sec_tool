@@ -75,7 +75,7 @@ pacman -S mingw-w64-ucrt-x86_64-gcc \
 Open PowerShell or your terminal, navigate to your work directory, and clone the repository:
 
 ```
-git clone [https://github.com/YOUR_USERNAME/sec_tool.git](https://github.com/hacker2008-cyber/sec_tool.git)
+git clone https://github.com/hacker2008-cyber/sec_tool.git
 cd sec_tool
 ```
 🛠️ Step 3: Compile the Project
