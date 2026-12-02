@@ -1,23 +1,119 @@
-CC = C:\msys64\ucrt64\bin\gcc.exe
-CFLAGS = -Wall -Wextra -O2 -std=c11 -D__USE_MINGW_ANSI_STDIO=1 -Iinclude -Isrc -IC:\msys64\ucrt64\include
-LDFLAGS = -LC:\msys64\ucrt64\lib -lpcap -lraylib -lws2_32 -lwinmm -lgdi32
 
-SRCS = src/main.c src/pal.c src/ring_buffer.c src/ips_engine.c src/ips_response.c src/siem_engine.c src/gui_dashboard.c
-OBJS = $(SRCS:.c=.o) src/sqlite3.o
+# ==========================================
+# SecTool - Windows SIEM Build Configuration
+# Compiler: MinGW-w64 GCC
+# ==========================================
 
-TARGET = sec_tool.exe
+CC := gcc
+TARGET := sec_tool.exe
 
-all: $(TARGET)
+# ==========================================
+# Directories
+# ==========================================
 
-$(TARGET): $(OBJS)
-	$(CC) $(OBJS) -o $(TARGET) $(LDFLAGS)
+SRC_DIR := src
+INC_DIR := include
 
-src/sqlite3.o: src/sqlite3.c
-	$(CC) -O1 -w -std=c11 -Iinclude -Isrc -IC:\msys64\ucrt64\include -c $< -o $@
+NPCAP_SDK := third_party/npcap
+RAYLIB_DIR := third_party/raylib
 
-%.o: %.c
-	$(CC) $(CFLAGS) -c $< -o $@
+# ==========================================
+# Compiler Flags
+# ==========================================
+
+CFLAGS := -O2 -Wall -Wextra -std=c11 -D__USE_MINGW_ANSI_STDIO=1
+
+CPPFLAGS := -I$(INC_DIR) \
+            -I$(SRC_DIR) \
+            -I"$(NPCAP_SDK)/Include" \
+            -I"$(RAYLIB_DIR)/include"
+
+# ==========================================
+# Npcap Configuration
+# ==========================================
+
+PCAP_LIBS := -L"$(NPCAP_SDK)/Lib/x64" -lwpcap -lPacket
+
+# ==========================================
+# Raylib Configuration
+# ==========================================
+
+RAYLIB_LIBS := -L"$(RAYLIB_DIR)/lib" -lraylib
+
+# ==========================================
+# Windows System Libraries
+# ==========================================
+
+WINDOWS_LIBS := -lws2_32 -lwinmm -lgdi32 -lopengl32
+
+# ==========================================
+# SQLite
+# ==========================================
+
+SQLITE_SOURCE := $(SRC_DIR)/sqlite3.c
+
+# ==========================================
+# Source Files
+# ==========================================
+
+SOURCES := \
+    $(SRC_DIR)/main.c \
+    $(SRC_DIR)/pal.c \
+    $(SRC_DIR)/ring_buffer.c \
+    $(SRC_DIR)/ips_engine.c \
+    $(SRC_DIR)/ips_response.c \
+    $(SRC_DIR)/siem_engine.c \
+    $(SRC_DIR)/gui_dashboard.c \
+    $(SQLITE_SOURCE)
+
+OBJECTS := $(SOURCES:.c=.o)
+
+# ==========================================
+# Linker Flags
+# ==========================================
+
+LDLIBS := $(PCAP_LIBS) \
+          $(RAYLIB_LIBS) \
+          $(WINDOWS_LIBS)
+
+# ==========================================
+# Build Target
+# ==========================================
+
+all: check-deps $(TARGET)
+
+$(TARGET): $(OBJECTS)
+	$(CC) $(OBJECTS) -o $@ $(LDLIBS)
+
+# ==========================================
+# Compile C Files
+# ==========================================
+
+$(SRC_DIR)/%.o: $(SRC_DIR)/%.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
+
+# ==========================================
+# Dependency Check
+# ==========================================
+
+check-deps:
+	@echo Checking compiler:
+	@$(CC) --version
+	@echo.
+	@echo Npcap SDK: $(NPCAP_SDK)
+	@if not exist "$(NPCAP_SDK)/Include/pcap.h" (echo ERROR: Npcap pcap.h missing & exit 1)
+	@echo Raylib directory: $(RAYLIB_DIR)
+	@if not exist "$(RAYLIB_DIR)/include/raylib.h" (echo ERROR: Raylib raylib.h missing & exit 1)
+
+# ==========================================
+# Clean
+# ==========================================
 
 clean:
-	if exist src\*.o del /Q /F src\*.o 2>NUL
-	if exist $(TARGET) del /Q /F $(TARGET) 2>NUL
+	-del /Q $(SRC_DIR)\*.o $(TARGET) 2>NUL
+
+# ==========================================
+# Phony Targets
+# ==========================================
+
+.PHONY: all clean check-deps

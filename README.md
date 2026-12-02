@@ -1,150 +1,207 @@
-# sec_tool
-SecTool is a multi-threaded C11 SIEM, IDS, and Active IPS platform. Features raw packet inspection, stateful port scan correlation, embedded SQLite forensics, and real-time Windows Firewall kernel drops—all wrapped in a 60 FPS Cyberpunk GUI.
-# SecTool // Cyberpunk SIEM & Active IPS Console
+# SecTool — Cyberpunk SIEM & IPS Dashboard
+
+SecTool is a Windows-focused C11 network-monitoring and security project. It combines packet capture, traffic statistics, threat-event display, and an IDS/IPS-style dashboard built with Raylib.
+
+> **Project status:** The application currently builds with MinGW-w64 GCC and `mingw32-make` using the bundled Raylib and Npcap SDK folders described below. A successful build confirms compilation and linking; it does not, by itself, prove that every detection or prevention feature works correctly. Validate packet capture and blocking behavior in an authorized test environment before relying on them.
 
 ![Language](https://img.shields.io/badge/Language-C11-00599C?style=flat-square&logo=c)
-![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20MinGW64-blue?style=flat-square)
-![UI Engine](https://img.shields.io/badge/UI-Raylib%20%2860%20FPS%29-FFB300?style=flat-square)
+![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11%20%7C%20MinGW--w64-blue?style=flat-square)
+![UI](https://img.shields.io/badge/UI-Raylib-FFB300?style=flat-square)
 ![Database](https://img.shields.io/badge/Database-SQLite3-003B57?style=flat-square&logo=sqlite)
 ![License](https://img.shields.io/badge/License-MIT-green.svg?style=flat-square)
 
-**SecTool** is a lightweight, high-performance security platform written in C11 that combines live network telemetry, behavioral threat correlation, and active kernel-level intrusion prevention into a hardware-accelerated Cyberpunk SOC console.
-
 ---
 
-## ⚡ Features & Capabilities
+## Features
 
-* **📡 Raw Packet Ingestion (IDS):** Captures live IPv4 packets directly from local network interface cards (NICs) using standard `Npcap` / `libpcap` drivers.
-* **🛡️ Active Threat Response (IPS):** Features real-time switching between **Passive IDS Mode** and **Active IPS Mode**. Automatically generates Windows Firewall kernel drop rules (`netsh`) and injects raw TCP Reset (`RST`) frames to kill malicious connections.
-* **🧠 Stateful Behavioral Heuristics:** Tracks source IP access patterns using rolling time-window trackers (`ScanTracker`) to flag horizontal port scan attempts ($\ge 8$ probed ports).
-* **📊 Visual Cyberpunk SOC Console:** 60 FPS Raylib dashboard featuring live throughput graphs ($KB/s$), protocol breakdown donut charts (TCP, UDP, ICMP), threat severity logging, and real-time IP filtering.
-* **💾 Forensic Logging:** Embedded SQLite3 database engine (`sec_tool.db`) for offline incident analysis and raw packet auditing.
-* **⚡ Multi-Threaded Architecture:** Clean separation of Packet Capture, SIEM Engine, and Raylib GUI using custom mutex-protected Ring Buffers (`RingBuffer`) and a Platform Abstraction Layer (`pal.h`).
+- **Packet capture:** Uses Npcap to capture network traffic from a selected/available Windows network interface.
+- **Traffic dashboard:** Displays packet totals, throughput, protocol distribution, and recent traffic activity.
+- **Threat-event console:** Displays detected events with severity, rule name, source IP, and a description.
+- **IDS/IPS modes:** Provides passive monitoring and an active-response mode. Test the actual response behavior before treating an alert as proof that traffic was blocked.
+- **Port-scan detection:** Includes stateful source-IP/port tracking intended to identify horizontal port scans.
+- **Forensic storage:** Uses the bundled SQLite source for local event/packet-related records.
+- **Multithreaded design:** Separates capture, SIEM processing, and GUI work using the project's threading and ring-buffer components.
+- **Raylib interface:** Provides the dark cyberpunk-style desktop dashboard.
 
----
+## Requirements
 
-## 🏗️ System Architecture
+### Build-time requirements
 
-```text
-                  [ Network Interface Card (NIC) ]
-                               │
-                               ▼
-     ┌──────────────────────────────────────────────────┐
-     │   IPS Engine Thread (src/ips_engine.c)           │
-     │   - Raw Npcap Packet Capture                      │
-     │   - Protocol & Header Decoding                   │
-     └─────────────────────────┬────────────────────────┘
-                               │ (PacketEvent via RingBuffer)
-                               ▼
-     ┌──────────────────────────────────────────────────┐
-     │   SIEM Correlation Engine (src/siem_engine.c)    │
-     │   - Stateful Scan Tracker (Horizontal Scans)     │
-     │   - SQLite Persistent Logging (sec_tool.db)      │
-     │   - Active Defense Trigger (src/ips_response.c) │
-     └─────────────────────────┬────────────────────────┘
-                               │ (AlertEvent via RingBuffer)
-                               ▼
-     ┌──────────────────────────────────────────────────┐
-     │   GUI Dashboard (src/gui_dashboard.c)            │
-     │   - Hardware Accelerated Cyberpunk UI (Raylib)   │
-     │   - Real-Time Bandwidth & Donut Visualizations   │
-     └─────────────────────────┬────────────────────────┘
-                               │
-                               ▼
-            [ Real-Time 60 FPS Cyberpunk GUI Console ]
-```
-# 📋 Prerequisites
-Before building sec_tool, ensure your development environment has the following installed:
+Install these tools on Windows 10 or Windows 11 (64-bit):
 
-Windows 10 / 11 (64-bit)
+1. **MinGW-w64 GCC** — a 64-bit GCC toolchain.
+2. **GNU Make** — available as `mingw32-make` in the examples below.
+3. **Npcap SDK** — its headers and link libraries are needed to compile and link SecTool.
+4. **Raylib development files** — headers and a library compatible with your MinGW-w64 toolchain.
 
-MSYS2 Environment: Download MSYS2
+SQLite is compiled from the source included in this repository, so a separate SQLite development package should not be required.
 
-Npcap Driver & SDK: Download Npcap (Ensure "Install Npcap in WinPcap API-compatible Mode" is checked)
-📥 Step 1: Install Dependencies via MSYS2
-Open MSYS2 UCRT64 Terminal and install the required C toolchain, Raylib, and WinPcap libraries:
+### Runtime requirements
 
-```
-pacman -Syu
-pacman -S mingw-w64-ucrt-x86_64-gcc \
-          mingw-w64-ucrt-x86_64-make \
-          mingw-w64-ucrt-x86_64-raylib \
-          mingw-w64-ucrt-x86_64-winpcap
-```
-🚚 Step 2: Download & Clone the Repository
-Open PowerShell or your terminal, navigate to your work directory, and clone the repository:
+- **Npcap driver/runtime** must be installed on the Windows machine for live packet capture.
+- Run SecTool from an elevated PowerShell window when the operations being tested require administrator permissions (for example, packet capture or Windows Firewall rule management).
+- If using a dynamically linked Raylib build, its required DLL must also be available at runtime. The recommended project layout below uses a MinGW-compatible static library where possible.
 
-```
+> Npcap's SDK and Npcap's runtime/driver are different. Bundling the SDK does not install the Npcap driver on another user's computer.
+
+## Repository setup
+
+Clone the repository:
+
+```powershell
 git clone https://github.com/hacker2008-cyber/sec_tool.git
 cd sec_tool
 ```
-🛠️ Step 3: Compile the Project
-Add the MSYS2 compiler toolchain to your PowerShell session path:
 
-```
-$env:PATH = "C:\msys64\ucrt64\bin;" + $env:PATH
-```
-Clean any previous build artifacts and run mingw32-make:
+The project expects the third-party dependencies in the following layout:
 
-```
-mingw32-make clean
-mingw32-make
-```
-Upon success, sec_tool.exe will be generated in the root directory.
-
-🚀 Step 4: Run the Application
-⚠️ Important: You MUST launch PowerShell as Administrator so the engine can capture raw network interface frames and insert kernel firewall rules via netsh.
-
-Open PowerShell as Administrator.
-
-Navigate to your project directory and execute:
-
-```
-.\sec_tool.exe
-```
-🧪 How to Test & Verify Features
-1. Passive Monitoring (IDS Mode)
-Launch sec_tool.exe. By default, it operates in MODE: IDS (PASSIVE).
-
-Browse websites or open network apps. Watch the Throughput, Total Packets, and Protocol Distribution donut chart update live.
-
-2. Simulating a Port Scan Attack
-Run a local port scan from another machine or local network device against your host IP:
-
-```text
-nmap -sS -p 1-100 <YOUR_HOST_IP>
-```
-Observe the Real-Time Threat Correlation Console. A PORT_SCAN_DETECTED alert flagged with HIGH severity will trigger automatically.
-
-3. Active Prevention (IPS Mode)
-Click the upper-right mode button to toggle to MODE: IPS (ACTIVE DROP).
-
-When a port scan or blocked IP is detected, sec_tool will issue an immediate Windows Firewall rule (netsh advfirewall firewall add rule...) to drop incoming traffic from that source IP at the kernel layer.
-
-# 📁 Repository Structure
 ```text
 sec_tool/
 ├── include/
-│   ├── common.h          # Global types, PacketEvent & AlertEvent contracts
-│   ├── gui_dashboard.h   # Raylib rendering configuration & state
-│   ├── ips_engine.h      # Npcap raw packet capture thread definitions
-│   ├── ips_response.h    # Active response & Windows Firewall interfaces
-│   ├── pal.h             # Platform Abstraction Layer (Threading/Mutexes)
-│   ├── ring_buffer.h     # Lockless/mutex-backed thread ring buffer
-│   ├── siem_engine.h     # Threat correlation engine & SQLite structures
-│   └── sqlite3.h         # SQLite embedded database headers
 ├── src/
-│   ├── gui_dashboard.c   # Hardware-accelerated Raylib UI rendering
-│   ├── ips_engine.c      # Network card listener loop & packet decoder
-│   ├── ips_response.c    # Active TCP RST generator & Firewall manager
-│   ├── main.c            # Engine initialization & thread orchestrator
-│   ├── pal.c             # Cross-platform thread & timing primitives
-│   ├── ring_buffer.c     # Thread-safe ring buffer implementation
-│   ├── siem_engine.c     # Stateful scan detection & SQLite persistence
-│   └── sqlite3.c         # Embedded SQLite amalgamation source
-├── .gitignore            # Git exclusion rules
-├── Makefile              # MinGW32 build automation file
-└── README.md             # Project documentation
+│   ├── main.c
+│   ├── pal.c
+│   ├── ring_buffer.c
+│   ├── ips_engine.c
+│   ├── ips_response.c
+│   ├── siem_engine.c
+│   ├── gui_dashboard.c
+│   └── sqlite3.c
+├── third_party/
+│   ├── npcap/
+│   │   ├── Include/
+│   │   │   ├── pcap.h
+│   │   │   └── pcap/
+│   │   └── Lib/
+│   │       └── x64/
+│   │           ├── wpcap import library
+│   │           └── Packet import library
+│   └── raylib/
+│       ├── include/
+│       │   └── raylib.h
+│       └── lib/
+│           └── libraylib.a
+├── makefile
+└── README.md
 ```
-# 📄 License
-This project is open-source software licensed under the MIT License.
+
+The exact filenames and formats of the Npcap libraries can vary by SDK/toolchain. The libraries in `third_party/npcap/Lib/x64` must be link-compatible with the installed MinGW-w64 GCC. A Visual Studio `.lib` file is not necessarily directly usable by MinGW GCC; if linking fails, use compatible MinGW import libraries.
+
+Keep the Npcap SDK and Raylib license notices with the third-party files when redistributing the repository. Check their respective license terms before redistributing dependency binaries.
+
+## Build
+
+Open PowerShell in the project root. Confirm the compiler and make are available:
+
+```powershell
+gcc --version
+mingw32-make --version
+```
+
+Check that the dependency files exist:
+
+```powershell
+Test-Path "third_party\npcap\Include\pcap.h"
+Test-Path "third_party\raylib\include\raylib.h"
+Get-ChildItem "third_party\npcap\Lib\x64"
+Get-ChildItem "third_party\raylib\lib"
+```
+
+Both `Test-Path` commands should return `True`.
+
+Clean previous object files and build:
+
+```powershell
+mingw32-make clean
+mingw32-make
+```
+
+If the build succeeds, the executable is created in the project root:
+
+```text
+sec_tool.exe
+```
+
+### Common build problems
+
+| Error | Likely cause | What to check |
+|---|---|---|
+| `pcap.h: No such file or directory` | Npcap SDK include directory is missing or incorrectly placed | Confirm `third_party/npcap/Include/pcap.h` exists and the Makefile includes that directory |
+| `cannot find -lwpcap` or `cannot find -lPacket` | Npcap libraries are missing or not in the expected format/location | Check `third_party/npcap/Lib/x64` and MinGW compatibility |
+| `cannot find -lraylib` | Raylib library is missing or named/located differently | Check `third_party/raylib/lib` for `libraylib.a` or a compatible import library |
+| Missing DLL when launching | A dynamically linked dependency is unavailable | Install/provide the required runtime DLL or use a compatible static build |
+| Packet capture does not start | Npcap runtime, permissions, or interface selection issue | Confirm Npcap is installed, run elevated if required, and check the capture interface |
+
+## Run
+
+Open PowerShell as Administrator if you are testing packet capture or firewall response functionality, then run:
+
+```powershell
+.\sec_tool.exe
+```
+
+Use only a network interface and test traffic that you own or are authorized to monitor.
+
+## Testing and verification
+
+### 1. Passive monitoring (IDS)
+
+1. Start SecTool.
+2. Select or configure the network interface if the application exposes that option.
+3. Generate ordinary traffic, such as loading a website.
+4. Check whether packet totals, throughput, and protocol counts change.
+
+A changing dashboard is useful evidence, but verify that the values come from captured packets rather than simulated or placeholder data.
+
+### 2. Port-scan detection
+
+On a separate machine you own or are authorized to test, scan the SecTool host:
+
+```powershell
+nmap -sS -p 1-100 <YOUR_HOST_IP>
+```
+
+Check whether the threat console reports a port-scan event and whether the source IP and event details are correct. Do not scan networks without permission.
+
+### 3. Active response (IPS)
+
+1. First confirm passive monitoring works.
+2. Enable active mode using the dashboard control.
+3. Repeat a controlled test against a machine you own or are authorized to test.
+4. Verify the Windows Firewall rule was created and that the intended traffic is actually blocked.
+5. Disable active mode and verify that passive monitoring no longer performs blocking actions.
+
+**Important:** An alert message saying that a block rule was applied is not sufficient proof that packets were dropped. Confirm the firewall rule and test connectivity independently. The displayed blocked-packet counter should only increase when the application has reliable evidence that a blocking action succeeded.
+
+## Project structure
+
+```text
+sec_tool/
+├── include/
+│   ├── common.h
+│   ├── gui_dashboard.h
+│   ├── ips_engine.h
+│   ├── ips_response.h
+│   ├── pal.h
+│   ├── ring_buffer.h
+│   ├── siem_engine.h
+│   └── sqlite3.h
+├── src/
+│   ├── main.c
+│   ├── pal.c
+│   ├── ring_buffer.c
+│   ├── ips_engine.c
+│   ├── ips_response.c
+│   ├── siem_engine.c
+│   ├── gui_dashboard.c
+│   └── sqlite3.c
+├── third_party/
+│   ├── npcap/
+│   └── raylib/
+├── makefile
+└── README.md
+```
+
+## License
+
+This project is licensed under the MIT License. See the `LICENSE` file if included in the repository. Third-party dependencies remain subject to their own license terms.
